@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "公考学习工作台 · 上岸倒计时",
+  "short_name": "公考上岸",
+  "description": "国考/省考倒计时、每日时政、刷题、错题本、背诵卡片、申论素材、学习打卡看板",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05070f",
+  "theme_color": "#05070f",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
