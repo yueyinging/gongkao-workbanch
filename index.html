@@ -225,6 +225,9 @@ body::after{
 .quiz-setup .setup-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .quiz-setup .setup-label{font-size:13px;color:var(--text-dim);min-width:52px}
 
+/* ===== PDF 导入自定义题库 ===== */
+.quiz-import .import-tips{font-size:12px;line-height:1.9;color:var(--text-faint);background:rgba(0,229,255,.04);border:1px dashed var(--border-strong);border-radius:10px;padding:12px 14px}
+
 /* ===== 错题本 ===== */
 .wrong-item{padding:16px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--border);margin-bottom:12px}
 .wrong-item .w-tag{font-size:10px;color:var(--violet);letter-spacing:1px}
@@ -555,6 +558,7 @@ body::after{
   </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 /*!
  * Chart.js v4.4.1
@@ -644,7 +648,8 @@ const db={
   version:DB_VERSION,
   wrong:[],       // 错题本
   mastered:[],    // 背诵卡片已掌握 id 列表
-  quizHistory:[]  // 刷题历史 {id,date,ts,module,total,correct,wrong,rate}
+  quizHistory:[], // 刷题历史 {id,date,ts,module,total,correct,wrong,rate}
+  custom:[]       // 自定义题库（PDF 导入）{id,module,q,opts,ans,explain}
 };
 
 /* 迁移旧版分散存储的 key（错题/背诵进度），实现平滑升级 */
@@ -671,6 +676,7 @@ function loadDB(){
         if(Array.isArray(data.wrong))db.wrong=data.wrong;
         if(Array.isArray(data.mastered))db.mastered=data.mastered;
         if(Array.isArray(data.quizHistory))db.quizHistory=data.quizHistory;
+        if(Array.isArray(data.custom))db.custom=data.custom;
         db.version=data.version||DB_VERSION;
       }
     }
@@ -987,9 +993,10 @@ function importBackup(file){
       const wrong=Array.isArray(data.wrong)?data.wrong:[];
       const mastered=Array.isArray(data.mastered)?data.mastered:[];
       const quizHistory=Array.isArray(data.quizHistory)?data.quizHistory:[];
-      db.wrong=wrong;db.mastered=mastered;db.quizHistory=quizHistory;db.version=DB_VERSION;
+      const custom=Array.isArray(data.custom)?data.custom:[];
+      db.wrong=wrong;db.mastered=mastered;db.quizHistory=quizHistory;db.custom=custom;db.version=DB_VERSION;
       saveDB();
-      renderWrongBook();renderCards();renderHistory();refreshDashboard();
+      renderWrongBook();renderCards();renderHistory();refreshDashboard();renderQuizSetup();
       toast("数据导入成功 ✓");
     }catch(err){
       toast("导入失败：文件格式不正确");
@@ -1021,33 +1028,198 @@ function renderHistory(){
   $$("#histList .h-del").forEach(b=>b.addEventListener("click",()=>openModal("删除确认","确定删除这条刷题记录吗？",()=>{db.quizHistory=db.quizHistory.filter(x=>x.id!==+b.dataset.id);saveDB();renderHistory();refreshDashboard();closeModal();toast("已删除");})));
 }
 
+/* ---------- PDF 导入：自定义题库 ---------- */
+const ROW_MODULES=["常识判断","言语理解","数量关系","判断推理","资料分析"];
+const ANS_MAP={A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7};
+
+/* 根据题干关键词猜测所属行测模块 */
+function guessModule(text){
+  const t=text||"";
+  const rules={
+    "数量关系":[/概率|工程|工作效率|速度|相遇|追及|利润率|等差|方程|鸡兔|浓度|年龄|平均数|植树|周期|方阵|行程|进价|售价|成本/],
+    "判断推理":[/类比|削弱|加强|前提|结论|图形|定义判断|逻辑|三段论|演绎|归纳|支持|反驳|对应关系|封闭区域/],
+    "资料分析":[/增长率|增长量|比重|百分点|同比|环比|倍数|贸易顺差|基期|现期|出口|进口|增速|占比|城镇化/],
+    "言语理解":[/主旨|意图|填空|成语|语病|排序|衔接|标题|态度|指代|概括|理解|填入|最恰当|最准确|最合适/],
+    "常识判断":[/宪法|民法典|我国|下列属于|下列不属于|四大|法律|历史|地理|科技|生物|物理|化学|文化|时政|节气|公文|政治/]
+  };
+  let best="常识判断",bv=-1;
+  for(const [mod,res] of Object.entries(rules)){
+    const s=res.reduce((sum,r)=>sum+(r.test(t)?1:0),0);
+    if(s>bv){bv=s;best=mod;}
+  }
+  return best;
+}
+
+/* 从答案文本中解析出选项索引（A-D 或 1-4） */
+function parseAnswerToken(s){
+  const t=String(s||"").trim().toUpperCase();
+  const m=t.match(/[A-H]/);
+  if(m)return ANS_MAP[m[0]];
+  const n=t.match(/([1-8])/);
+  if(n)return parseInt(n[1],10)-1;
+  return null;
+}
+
+/* 核心：把 PDF 文本切分为题目对象数组 */
+function parseQuestionsFromText(text){
+  if(!text)return [];
+  const lines=String(text).split(/\r?\n/);
+  const qs=[];
+  let cur=null;
+  let inExplain=false;
+  const QRE=/^\s*(\d{1,3})\s*[.、．)）:：]\s*/;
+  const OPTRE=/^\s*([A-H])\s*[.、．)）:：]\s*/;
+  const ANSRE=/^[【\[]?\s*(?:正确|参考|标准)?答案\s*[】\]]?\s*[:：]?\s*([A-Ha-h]|\d{1,2})/;
+  const EXPRE=/^[【\[]?\s*(?:试题解析|答案解析|解析|详解|解释)\s*[】\]]?\s*[:：]?\s*(.*)$/;
+
+  function flush(){
+    if(!cur)return;
+    if(cur.opts.length>=2 && cur.q){
+      qs.push({id:0,module:cur.module,q:cur.q.replace(/\n{2,}/g,"\n").trim(),opts:cur.opts.slice(),ans:cur.ans==null?0:cur.ans,explain:cur.explain.trim()});
+    }
+    cur=null;
+  }
+
+  for(let raw of lines){
+    const line=raw.replace(/\s+$/,"");
+    if(!line.trim())continue;
+    const t=line.trim();
+    // 题目起始行（数字开头，且不是选项行）
+    if(QRE.test(t) && !OPTRE.test(t)){
+      flush();
+      cur={module:"",q:t.replace(QRE,"").trim(),opts:[],ans:null,explain:""};
+      inExplain=false;
+      continue;
+    }
+    if(!cur)continue;
+    // 选项行
+    const om=t.match(OPTRE);
+    if(om){
+      cur.opts.push(t.replace(OPTRE,"").trim());
+      inExplain=false;
+      continue;
+    }
+    // 答案行
+    const am=t.match(ANSRE);
+    if(am){
+      const a=parseAnswerToken(am[1]);
+      if(a!=null)cur.ans=a;
+      inExplain=false;
+      continue;
+    }
+    // 解析行
+    const em=t.match(EXPRE);
+    if(em){
+      if(em[1])cur.explain+=(cur.explain?"\n":"")+em[1];
+      inExplain=true;
+      continue;
+    }
+    // 普通文本
+    if(inExplain){
+      cur.explain+=(cur.explain?"\n":"")+t;
+    }else{
+      // 行内答案提取（如“……答案：A”）
+      const inline=t.match(/答案\s*[:：]\s*([A-Ha-h])/i);
+      if(inline && cur.ans==null)cur.ans=ANS_MAP[inline[1].toUpperCase()];
+      cur.q+="\n"+t;
+    }
+  }
+  flush();
+
+  // 后处理：补全模块、修正选项数量
+  qs.forEach((q,i)=>{
+    q.id=Date.now()+i;
+    if(!q.module)q.module=guessModule(q.q);
+    // 选项超过 4 个时截断，保证刷题界面整洁
+    if(q.opts.length>4)q.opts=q.opts.slice(0,4);
+    if(q.ans>=q.opts.length)q.ans=0;
+  });
+  return qs;
+}
+
+/* 读取 PDF → 提取文本 → 切题 → 直接入库 */
+async function handlePDFImport(file){
+  if(!file){toast("未选择文件");return;}
+  if(!window.pdfjsLib){toast("PDF 解析库加载失败，请联网后刷新重试");return;}
+  toast("正在解析 PDF…");
+  try{
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+    let full="";
+    for(let i=1;i<=pdf.numPages;i++){
+      const page=await pdf.getPage(i);
+      const tc=await page.getTextContent();
+      full+=tc.items.map(it=>it.str).join(" ")+"\n";
+    }
+    const qs=parseQuestionsFromText(full);
+    if(!qs.length){toast("未识别出题目，请确认 PDF 为纯文字版题目");return;}
+    db.custom=db.custom.concat(qs);
+    saveDB();
+    toast(`已导入 ${qs.length} 道题到自定义题库 ✅`);
+    renderQuizSetup();
+  }catch(e){
+    console.error(e);
+    toast("PDF 解析失败：请确认文件未加密且为文字版");
+  }
+}
+
 /* ---------- 刷题 ---------- */
 let quizState=null;
 function renderQuizSetup(){
   const wrap=$("#quizWrap");if(!wrap)return;
-  const bank=window.QUESTION_BANK||[];
+  const builtin=window.QUESTION_BANK||[];
+  const custom=db.custom||[];
+  const bank=builtin.concat(custom);
+  const hasCustom=custom.length>0;
+  const moduleList=["全部",...window.QUIZ_MODULES];
+  if(hasCustom)moduleList.push("自定义题库");
   wrap.innerHTML=`<div class="card quiz-setup">
     <div class="card-title">开始刷题</div>
     <div class="setup-row"><span class="setup-label">模块</span>
-      <div class="subject-grid" id="quizModules">${["全部",...window.QUIZ_MODULES].map((m,i)=>`<span class="subject-chip ${i===0?"on":""}" data-m="${esc(m)}">${esc(m)}</span>`).join("")}</div>
+      <div class="subject-grid" id="quizModules">${moduleList.map((m,i)=>`<span class="subject-chip ${i===0?"on":""}" data-m="${esc(m)}">${esc(m)}</span>`).join("")}</div>
     </div>
     <div class="setup-row"><span class="setup-label">题量</span>
       <div class="subject-grid" id="quizCount">${[5,10,15,20].map((n,i)=>`<span class="subject-chip ${i===1?"on":""}" data-n="${n}">${n} 题</span>`).join("")}</div>
     </div>
     <button class="btn primary btn-block" id="quizStart">🚀 开始刷题</button>
-    <div style="font-size:11px;color:var(--text-faint);text-align:center">题库共 ${bank.length} 题，随机抽取</div>
+    <div style="font-size:11px;color:var(--text-faint);text-align:center">内置题库 ${builtin.length} 题${hasCustom?" · 自定义题库 "+custom.length+" 题":""}，随机抽取</div>
+  </div>
+
+  <div class="card quiz-import section-gap">
+    <div class="card-title">📥 导入自定义题库（PDF）</div>
+    <div class="desc" style="margin-bottom:12px">上传文字版 PDF，自动按题切分并直接入库，可在上方「自定义题库」模块中抽题刷题。</div>
+    <div class="import-tips">
+      <div>· 支持行测各题型：常识 / 言语 / 数量 / 判断 / 资料分析</div>
+      <div>· 题目格式：题号 + 题干，选项 A/B/C/D，答案 + 解析（可缺省）</div>
+      <div>· 图片/扫描版 PDF 无法提取文字，图形推理题仅能导入文字描述</div>
+    </div>
+    <div class="backup-row" style="margin-top:12px">
+      <button class="btn primary" id="pdfImportBtn">📄 选择 PDF 导入</button>
+      ${hasCustom?`<button class="btn danger ghost" id="customClear">🗑️ 清空自定义题库</button>`:""}
+    </div>
+    <input type="file" id="pdfFileInput" accept="application/pdf,.pdf" style="display:none">
   </div>`;
+
   $$("#quizModules .subject-chip").forEach(c=>c.addEventListener("click",()=>{$$("#quizModules .subject-chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");}));
   $$("#quizCount .subject-chip").forEach(c=>c.addEventListener("click",()=>{$$("#quizCount .subject-chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");}));
   $("#quizStart").addEventListener("click",()=>{
     const mod=$("#quizModules .subject-chip.on").dataset.m;
     const count=parseInt($("#quizCount .subject-chip.on").dataset.n);
     let pool=bank;
-    if(mod!=="全部")pool=bank.filter(q=>q.module===mod);
+    if(mod==="自定义题库")pool=custom;
+    else if(mod!=="全部")pool=bank.filter(q=>q.module===mod);
     if(!pool.length){toast("该模块暂无题目");return;}
     const picked=seededShuffle(pool,Date.now()).slice(0,Math.min(count,pool.length));
     startQuiz(picked,mod);
   });
+
+  // PDF 导入
+  const pdfBtn=$("#pdfImportBtn"),pdfInput=$("#pdfFileInput");
+  if(pdfBtn&&pdfInput){
+    pdfBtn.addEventListener("click",()=>pdfInput.click());
+    pdfInput.addEventListener("change",e=>{handlePDFImport(e.target.files[0]);e.target.value="";});
+  }
+  const cc=$("#customClear");
+  if(cc)cc.addEventListener("click",()=>openModal("清空自定义题库",`确定删除已导入的 ${custom.length} 道题吗？此操作不可恢复。`,()=>{db.custom=[];saveDB();renderQuizSetup();closeModal();toast("自定义题库已清空");}));
 }
 function startQuiz(questions,moduleLabel){
   quizState={questions,module:moduleLabel||"全部",idx:0,correct:0,wrongSet:[]};
