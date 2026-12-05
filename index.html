@@ -5,23 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05070f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="公考上岸">
-<meta name="application-name" content="公考上岸">
-<meta name="format-detection" content="telephone=no">
 <title>公考学习工作台 · 上岸倒计时</title>
-<!-- PWA -->
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-<script>
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  });
-}
-</script>
 <style>
 :root{
   --bg:#05070f;
@@ -204,25 +188,13 @@ body::after{
 .knowledge-item .k-key{margin-top:8px;font-size:11.5px;color:var(--green);font-family:var(--font-mono)}
 .knowledge-item .k-key::before{content:"◆ 考点 ";color:var(--green)}
 
-/* ===== 打卡页 ===== */
-.checkin-form{max-width:620px}
-.field{margin-bottom:16px}
-.field label{display:block;font-size:13px;color:var(--text-dim);letter-spacing:1px;margin-bottom:8px}
-.field input,.field select,.field textarea{
-  width:100%;padding:12px 14px;border-radius:11px;border:1px solid var(--border);
-  background:rgba(0,0,0,.35);color:var(--text);font-size:14px;font-family:inherit;outline:none;transition:.22s;
-}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.12)}
-.field input[type=range]{-webkit-appearance:none;background:transparent;border:none;padding:0;height:6px}
-.field input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--purple))}
-.field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--cyan);margin-top:-8px;box-shadow:0 0 14px var(--cyan);cursor:pointer}
-.field .range-val{color:var(--cyan);font-family:var(--font-mono);font-weight:700}
+/* ===== 模块筛选 ===== */
 .subject-grid{display:flex;flex-wrap:wrap;gap:9px}
 .subject-chip{padding:9px 15px;border-radius:20px;border:1px solid var(--border);background:rgba(0,0,0,.3);color:var(--text-dim);font-size:13px;cursor:pointer;transition:.2s;user-select:none}
 .subject-chip.on{color:var(--cyan);border-color:var(--cyan);background:rgba(0,229,255,.13);box-shadow:0 0 12px rgba(0,229,255,.25)}
-.streak-banner{display:flex;align-items:center;gap:16px;padding:18px;border-radius:var(--radius);background:linear-gradient(135deg,rgba(255,197,61,.14),rgba(255,61,154,.08));border:1px solid rgba(255,197,61,.38);margin-bottom:18px}
-.streak-banner .streak-num{font-family:var(--font-mono);font-size:44px;font-weight:800;color:var(--amber);text-shadow:0 0 20px rgba(255,197,61,.5);line-height:1}
-.streak-banner .streak-label{font-size:13px;color:var(--text-dim);line-height:1.7}
+
+/* ===== 数据备份 ===== */
+.backup-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 
 /* ===== 刷题 ===== */
 .quiz-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
@@ -413,13 +385,12 @@ body::after{
       </div>
     </div>
     <div class="nav-item active" data-page="home"><span class="ico">🏠</span> 首页</div>
-    <div class="nav-item" data-page="checkin"><span class="ico">✅</span> 每日打卡</div>
     <div class="nav-item" data-page="quiz"><span class="ico">📝</span> 模拟刷题</div>
     <div class="nav-item" data-page="wrong"><span class="ico">📕</span> 错题本</div>
     <div class="nav-item" data-page="cards"><span class="ico">🎴</span> 背诵卡片</div>
     <div class="nav-item" data-page="material"><span class="ico">✍️</span> 申论素材</div>
     <div class="nav-item" data-page="dashboard"><span class="ico">📊</span> 数据看板</div>
-    <div class="nav-item" data-page="history"><span class="ico">🗂️</span> 历史记录</div>
+    <div class="nav-item" data-page="history"><span class="ico">📜</span> 刷题历史</div>
     <div class="foot">离上岸更近一步<br>坚持 · 专注 · 上岸</div>
   </aside>
 
@@ -456,15 +427,6 @@ body::after{
         </div>
         <div class="grid grid-3" id="knowledgeGrid"></div>
       </div>
-    </section>
-
-    <!-- 打卡页 -->
-    <section class="page" id="page-checkin">
-      <div class="page-head">
-        <h2>每日学习打卡</h2>
-        <div class="desc">记录每天的学习时长与科目，坚持打卡养成习惯</div>
-      </div>
-      <div class="card checkin-form" id="checkinForm"></div>
     </section>
 
     <!-- 刷题页 -->
@@ -514,28 +476,41 @@ body::after{
         <div class="desc">用数据见证你的每一点进步</div>
       </div>
       <div class="stat-row">
-        <div class="stat-card c1"><div class="s-num" id="stDays">0</div><div class="s-label">累计打卡天数</div></div>
-        <div class="stat-card c2"><div class="s-num" id="stHours">0</div><div class="s-label">累计学习时长(h)</div></div>
-        <div class="stat-card c3"><div class="s-num" id="stMonth">0</div><div class="s-label">本月打卡天数</div></div>
-        <div class="stat-card c4"><div class="s-num" id="stStreak">0</div><div class="s-label">连续打卡天数</div></div>
+        <div class="stat-card c1"><div class="s-num" id="stTotal">0</div><div class="s-label">累计刷题量</div></div>
+        <div class="stat-card c2"><div class="s-num" id="stRate">0%</div><div class="s-label">总正确率</div></div>
+        <div class="stat-card c3"><div class="s-num" id="stWrong">0</div><div class="s-label">错题数</div></div>
+        <div class="stat-card c4"><div class="s-num" id="stMastered">0</div><div class="s-label">已掌握卡片</div></div>
       </div>
       <div class="grid grid-2">
         <div class="card">
-          <div class="card-title">科目学习分布</div>
+          <div class="card-title">各模块刷题分布</div>
           <div class="chart-wrap chart-box"><canvas id="subjChart"></canvas></div>
         </div>
         <div class="card">
-          <div class="card-title">近 7 天学习时长（小时）</div>
+          <div class="card-title">近 7 天刷题量</div>
           <div class="chart-wrap chart-box"><canvas id="trendChart"></canvas></div>
         </div>
       </div>
+      <div class="card section-gap">
+        <div class="card-title">数据备份</div>
+        <div class="backup-row">
+          <button class="btn primary" id="backupExport">⬇️ 导出数据</button>
+          <button class="btn ghost" id="backupImport">⬆️ 导入数据</button>
+          <input type="file" id="backupFile" accept="application/json" style="display:none">
+        </div>
+        <div class="desc" style="margin-top:8px">数据保存在本机浏览器中，换设备可通过「导出/导入」迁移全部记录</div>
+      </div>
     </section>
 
-    <!-- 历史记录 -->
+    <!-- 刷题历史 -->
     <section class="page" id="page-history">
       <div class="page-head">
-        <h2>历史打卡记录</h2>
-        <div class="desc">回顾你的备考足迹</div>
+        <h2>刷题历史记录</h2>
+        <div class="desc">回顾你的每一次刷题成绩</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+        <span class="tag cyan">共 <b id="histCount">0</b> 次刷题</span>
+        <button class="btn danger sm" id="histClear" style="display:none">🗑️ 清空历史</button>
       </div>
       <div class="card">
         <div id="histList"></div>
@@ -547,7 +522,6 @@ body::after{
 <!-- 底部 Tab 栏（移动端） -->
 <nav class="tabbar">
   <div class="tab-item active" data-page="home"><span class="ico">🏠</span>首页</div>
-  <div class="tab-item" data-page="checkin"><span class="ico">✅</span>打卡</div>
   <div class="tab-item" data-page="quiz"><span class="ico">📝</span>刷题</div>
   <div class="tab-item" data-page="cards"><span class="ico">🎴</span>背诵</div>
   <div class="tab-item" data-page="material"><span class="ico">✍️</span>素材</div>
@@ -561,7 +535,7 @@ body::after{
     <div class="more-grid">
       <div class="more-item" data-page="wrong"><span class="ico">📕</span><span>错题本</span></div>
       <div class="more-item" data-page="dashboard"><span class="ico">📊</span><span>数据看板</span></div>
-      <div class="more-item" data-page="history"><span class="ico">🗂️</span><span>历史记录</span></div>
+      <div class="more-item" data-page="history"><span class="ico">📜</span><span>刷题历史</span></div>
     </div>
   </div>
 </div>
@@ -661,7 +635,51 @@ const $$=s=>Array.from(document.querySelectorAll(s));
 const pad=n=>String(n).padStart(2,"0");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());};
-const LS={get:(k,d)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d)),set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||JSON.stringify(d));}catch(e){return d;}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+
+/* ---------- 集中式数据存储（localStorage 持久化 + 版本管理） ---------- */
+const DB_KEY="gk_workbench_db";
+const DB_VERSION=1;
+const db={
+  version:DB_VERSION,
+  wrong:[],       // 错题本
+  mastered:[],    // 背诵卡片已掌握 id 列表
+  quizHistory:[]  // 刷题历史 {id,date,ts,module,total,correct,wrong,rate}
+};
+
+/* 迁移旧版分散存储的 key（错题/背诵进度），实现平滑升级 */
+function migrateLegacy(){
+  let migrated=false;
+  try{
+    const oldWrong=JSON.parse(localStorage.getItem("gk_wrong")||"[]");
+    if(Array.isArray(oldWrong)&&oldWrong.length&&!db.wrong.length){db.wrong=oldWrong;migrated=true;}
+  }catch(e){}
+  try{
+    const oldMastered=JSON.parse(localStorage.getItem("gk_card_mastered")||"[]");
+    if(Array.isArray(oldMastered)&&oldMastered.length&&!db.mastered.length){db.mastered=oldMastered;migrated=true;}
+  }catch(e){}
+  // 打卡数据已废弃，删除旧 key
+  ["gk_records","gk_wrong","gk_card_mastered"].forEach(k=>localStorage.removeItem(k));
+  return migrated;
+}
+function loadDB(){
+  try{
+    const raw=localStorage.getItem(DB_KEY);
+    if(raw){
+      const data=JSON.parse(raw);
+      if(data&&typeof data==="object"){
+        if(Array.isArray(data.wrong))db.wrong=data.wrong;
+        if(Array.isArray(data.mastered))db.mastered=data.mastered;
+        if(Array.isArray(data.quizHistory))db.quizHistory=data.quizHistory;
+        db.version=data.version||DB_VERSION;
+      }
+    }
+  }catch(e){/* 数据损坏则回退为空 */}
+  migrateLegacy();
+}
+function saveDB(){
+  try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){toast("存储失败：浏览器存储空间不足");}
+}
 
 /* ---------- 考试数据 ----------
  * 日期来源（截至 2026-12-04）：
@@ -725,7 +743,6 @@ async function fetchLiveNews(){
       if(data && data.status==="ok" && Array.isArray(data.items) && data.items.length){
         const items=normalizeItems(data.items,feed.name);
         if(items.length){
-          // 打散并抽 6 条
           const shuffled=seededShuffle(items,Date.now());
           return shuffled.slice(0,6);
         }
@@ -738,28 +755,17 @@ async function loadNews(){
   const cached=getNewsCache();
   const ts=LS.get(NEWS_CACHE_TS,0);
   const fresh=ts && (Date.now()-ts)<CACHE_TTL;
-  // 有缓存且新鲜：先显示缓存，后台静默更新
   if(cached.length && fresh){
     renderAffairs(cached,"cache");
     fetchLiveNews().then(items=>{if(items){setNewsCache(items);renderAffairs(items,"live");}}).catch(()=>{});
     return;
   }
-  // 有旧缓存：先显示旧缓存，抓取新的
-  if(cached.length){
-    renderAffairs(cached,"cache");
-  }else{
-    renderAffairs(AFFAIRS_FALLBACK,"fallback");
-  }
-  // 抓取
+  if(cached.length){renderAffairs(cached,"cache");}
+  else{renderAffairs(AFFAIRS_FALLBACK,"fallback");}
   try{
     const items=await fetchLiveNews();
-    if(items && items.length){
-      setNewsCache(items);
-      renderAffairs(items,"live");
-      return;
-    }
+    if(items && items.length){setNewsCache(items);renderAffairs(items,"live");return;}
   }catch(e){}
-  // 抓取失败，仍显示兜底
   if(!cached.length)renderAffairs(AFFAIRS_FALLBACK,"fallback");
 }
 
@@ -831,33 +837,16 @@ function seedOfDay(){const d=new Date();return d.getFullYear()*10000+(d.getMonth
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function seededShuffle(arr,seed){const r=mulberry32(seed);const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
-/* ---------- 打卡数据 ---------- */
-const REC_KEY="gk_records";
-const getRecords=()=>LS.get(REC_KEY,[]);
-const addRecord=r=>{const a=getRecords();a.push(r);LS.set(REC_KEY,a);};
-const delRecord=id=>{LS.set(REC_KEY,getRecords().filter(x=>x.id!==id));};
-const todayStr2=()=>todayStr();
-function calcStreak(){
-  const recs=getRecords();if(!recs.length)return 0;
-  const days=new Set(recs.map(r=>r.date));
-  let streak=0;const cursor=new Date();
-  if(!days.has(todayStr2()))cursor.setDate(cursor.getDate()-1);
-  while(days.has(cursor.getFullYear()+"-"+pad(cursor.getMonth()+1)+"-"+pad(cursor.getDate()))){streak++;cursor.setDate(cursor.getDate()-1);}
-  return streak;
-}
-
 /* ---------- 错题本 ---------- */
-const WRONG_KEY="gk_wrong";
-const getWrong=()=>LS.get(WRONG_KEY,[]);
-const addWrong=q=>{
-  const w=getWrong();
+function addWrong(q){
+  const w=db.wrong;
   const exist=w.find(x=>x.q===q.q);
-  if(exist){exist.count=(exist.count||1)+1;exist.last=todayStr2();}
-  else w.push({q:q.q,opts:q.opts,ans:q.ans,explain:q.explain,module:q.module,count:1,last:todayStr2()});
-  LS.set(WRONG_KEY,w);
-};
-const removeWrong=qText=>{LS.set(WRONG_KEY,getWrong().filter(x=>x.q!==qText));};
-const clearWrong=()=>LS.set(WRONG_KEY,[]);
+  if(exist){exist.count=(exist.count||1)+1;exist.last=todayStr();}
+  else w.push({q:q.q,opts:q.opts,ans:q.ans,explain:q.explain,module:q.module,count:1,last:todayStr()});
+  saveDB();
+}
+function removeWrong(qText){db.wrong=db.wrong.filter(x=>x.q!==qText);saveDB();}
+function clearWrong(){db.wrong=[];saveDB();}
 
 /* ---------- 倒计时 ---------- */
 function diffDays(target){const t=new Date(target+"T00:00:00");const now=new Date();now.setHours(0,0,0,0);return Math.round((t-now)/86400000);}
@@ -931,50 +920,26 @@ function renderQuote(){
     <div class="quote-context">📌 时政结合：${esc(q.context)}</div>`;
 }
 
-/* ---------- 打卡页 ---------- */
-function renderCheckinForm(){
-  const wrap=$("#checkinForm");if(!wrap)return;
-  wrap.innerHTML=`
-    <div class="streak-banner">
-      <div class="streak-num">${calcStreak()}</div>
-      <div class="streak-label">连续打卡 <b style="color:var(--amber)">${calcStreak()}</b> 天<br>坚持就是胜利，稳住节奏！</div>
-    </div>
-    <div class="field"><label>📅 学习日期</label><input type="date" id="ciDate" value="${todayStr()}" max="${todayStr()}"></div>
-    <div class="field"><label>📚 学习时长（小时）</label><input type="range" id="ciHours" min="0.5" max="12" step="0.5" value="2"><div style="margin-top:6px"><span class="range-val" id="ciHoursVal">2</span> 小时</div></div>
-    <div class="field"><label>🎯 学习科目（可多选）</label><div class="subject-grid" id="ciSubjects">${["行测·言语","行测·判断","行测·数量","行测·资料","申论","常识","面试"].map((s,i)=>`<span class="subject-chip ${i===0?"on":""}" data-s="${esc(s)}">${esc(s)}</span>`).join("")}</div></div>
-    <div class="field"><label>📝 今日小结（可选）</label><textarea id="ciNote" rows="3" placeholder="记录今日收获、错题、心得…"></textarea></div>
-    <button class="btn primary btn-block" id="ciSubmit">✅ 完成今日打卡</button>`;
-  const hr=$("#ciHours"),val=$("#ciHoursVal");
-  hr.addEventListener("input",()=>val.textContent=hr.value);
-  $$("#ciSubjects .subject-chip").forEach(c=>c.addEventListener("click",()=>c.classList.toggle("on")));
-  $("#ciSubmit").addEventListener("click",()=>{
-    const date=$("#ciDate").value,hours=parseFloat(hr.value);
-    const subjects=$$("#ciSubjects .subject-chip.on").map(c=>c.dataset.s).join("、");
-    const note=$("#ciNote").value.trim();
-    if(!date){toast("请选择日期");return;}
-    if(!subjects){toast("请至少选择一个学习科目");return;}
-    addRecord({id:Date.now(),date,hours,subjects,note});
-    toast("打卡成功！继续保持 🔥");
-    renderCheckinForm();refreshDashboard();
-  });
-}
-
 /* ---------- 数据看板 ---------- */
-function statCards(){
-  const recs=getRecords();
-  return {totalDays:recs.length,totalHours:recs.reduce((s,r)=>s+(+r.hours||0),0),
-    monthDays:recs.filter(r=>r.date.startsWith(todayStr().slice(0,7))).length,streak:calcStreak()};
+function dashboardStats(){
+  const total=db.quizHistory.reduce((s,h)=>s+(+h.total||0),0);
+  const correct=db.quizHistory.reduce((s,h)=>s+(+h.correct||0),0);
+  const rate=total?Math.round(correct/total*100):0;
+  return {total,correct,rate,wrongCount:db.wrong.length,masteredCount:db.mastered.length};
 }
-function subjectStats(){
-  const recs=getRecords();const map={};
-  ["行测·言语","行测·判断","行测·数量","行测·资料","申论","常识","面试"].forEach(s=>map[s]=0);
-  recs.forEach(r=>{(r.subjects||"").split("、").forEach(s=>{if(map[s]!=null)map[s]++;});});
+function quizModuleStats(){
+  const map={"综合练习":0};
+  (window.QUIZ_MODULES||[]).forEach(m=>map[m]=0);
+  db.quizHistory.forEach(h=>{
+    const key=(!h.module||h.module==="全部")?"综合练习":h.module;
+    if(map[key]!=null)map[key]++;else map[key]=1;
+  });
   return map;
 }
-function last7Data(){
-  const recs=getRecords();const days=[];
+function last7QuizData(){
+  const days=[];
   for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()));}
-  return days.map(ds=>recs.filter(r=>r.date===ds).reduce((s,r)=>s+(+r.hours||0),0));
+  return days.map(ds=>db.quizHistory.filter(h=>h.date===ds).length);
 }
 let charts={};
 function drawChart(id,type,labels,data,colors){
@@ -988,28 +953,72 @@ function drawChart(id,type,labels,data,colors){
   charts[id]=new Chart(document.getElementById(id).getContext("2d"),common);
 }
 function refreshDashboard(){
-  const sc=statCards();
-  $$("#stDays").forEach(e=>e.textContent=sc.totalDays);
-  $$("#stHours").forEach(e=>e.textContent=sc.totalHours.toFixed(1));
-  $$("#stMonth").forEach(e=>e.textContent=sc.monthDays);
-  $$("#stStreak").forEach(e=>e.textContent=sc.streak);
-  const ss=subjectStats();
+  const sc=dashboardStats();
+  $$("#stTotal").forEach(e=>e.textContent=sc.total);
+  $$("#stRate").forEach(e=>e.textContent=sc.rate+"%");
+  $$("#stWrong").forEach(e=>e.textContent=sc.wrongCount);
+  $$("#stMastered").forEach(e=>e.textContent=sc.masteredCount);
+  const ss=quizModuleStats();
   drawChart("subjChart","doughnut",Object.keys(ss),Object.values(ss),["#00e5ff","#ff3d9a","#8b5cf6","#00ffa3","#ffc53d","#ff5c7a","#4dabf7"]);
-  const l7=last7Data();
+  const l7=last7QuizData();
   const l7labels=l7.map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));return pad(d.getMonth()+1)+"/"+pad(d.getDate());});
   drawChart("trendChart","bar",l7labels,l7,null);
 }
 
-/* ---------- 历史记录 ---------- */
+/* ---------- 数据导出 / 导入 ---------- */
+function exportBackup(){
+  const payload=JSON.stringify({app:"gongkao-workbench",exportedAt:new Date().toISOString(),data:db},null,2);
+  const blob=new Blob([payload],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="公考学习工作台备份-"+todayStr()+".json";
+  document.body.appendChild(a);a.click();a.remove();
+  URL.revokeObjectURL(url);
+  toast("已导出数据备份 ⬇️");
+}
+function importBackup(file){
+  if(!file){toast("未选择文件");return;}
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const json=JSON.parse(e.target.result);
+      const data=json.data||json;
+      if(!data||typeof data!=="object")throw new Error("bad");
+      const wrong=Array.isArray(data.wrong)?data.wrong:[];
+      const mastered=Array.isArray(data.mastered)?data.mastered:[];
+      const quizHistory=Array.isArray(data.quizHistory)?data.quizHistory:[];
+      db.wrong=wrong;db.mastered=mastered;db.quizHistory=quizHistory;db.version=DB_VERSION;
+      saveDB();
+      renderWrongBook();renderCards();renderHistory();refreshDashboard();
+      toast("数据导入成功 ✓");
+    }catch(err){
+      toast("导入失败：文件格式不正确");
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- 刷题历史 ---------- */
 function renderHistory(){
   const wrap=$("#histList");if(!wrap)return;
-  const recs=getRecords().slice().reverse();
-  if(!recs.length){wrap.innerHTML=`<div class="empty-state"><div class="e-ico">🗂️</div><div>暂无打卡记录，快去完成今日学习吧</div></div>`;return;}
-  wrap.innerHTML=recs.map(r=>`<div class="hist-item">
-    <div class="h-date">${esc(r.date)}</div><div class="h-min">${esc(r.hours)}h</div>
-    <div class="h-subj">${esc(r.subjects)}</div><div class="h-note">${r.note?esc(r.note):"—"}</div>
-    <div class="h-del" data-id="${r.id}" title="删除">✕</div></div>`).join("");
-  $$("#histList .h-del").forEach(b=>b.addEventListener("click",()=>openModal("删除确认","确定删除这条打卡记录吗？",()=>{delRecord(+b.dataset.id);renderHistory();refreshDashboard();closeModal();toast("已删除");})));
+  const list=db.quizHistory.slice().reverse();
+  $$("#histCount").forEach(e=>e.textContent=list.length);
+  const clearBtn=$("#histClear");
+  if(clearBtn)clearBtn.style.display=list.length?"inline-flex":"none";
+  if(!list.length){wrap.innerHTML=`<div class="empty-state"><div class="e-ico">📜</div><div>还没有刷题记录，快去刷一组题吧</div></div>`;return;}
+  wrap.innerHTML=list.map(h=>{
+    const modCls=["常识判断","言语理解","数量关系","判断推理","资料分析","申论"].indexOf(h.module)>=0?h.module:"综合练习";
+    const tagCls=modCls==="综合练习"?"purple":(modCls==="常识判断"?"cyan":modCls==="言语理解"?"amber":modCls==="数量关系"?"pink":modCls==="判断推理"?"green":modCls==="资料分析"?"purple":"cyan");
+    const time=pad(new Date(h.ts).getHours())+":"+pad(new Date(h.ts).getMinutes());
+    return `<div class="hist-item">
+      <div class="h-date">${esc(h.date)} <span style="color:var(--text-faint)">${time}</span></div>
+      <div class="h-min"><span class="tag ${tagCls}">${esc(h.module||"综合")}</span></div>
+      <div class="h-subj">${h.correct}/${h.total} · 正确率 <b style="color:var(--cyan)">${h.rate}%</b></div>
+      <div class="h-note">${h.wrong>0?"错 "+h.wrong+" 题":"全对 🎉"}</div>
+      <div class="h-del" data-id="${h.id}" title="删除">✕</div>
+    </div>`;
+  }).join("");
+  $$("#histList .h-del").forEach(b=>b.addEventListener("click",()=>openModal("删除确认","确定删除这条刷题记录吗？",()=>{db.quizHistory=db.quizHistory.filter(x=>x.id!==+b.dataset.id);saveDB();renderHistory();refreshDashboard();closeModal();toast("已删除");})));
 }
 
 /* ---------- 刷题 ---------- */
@@ -1037,11 +1046,11 @@ function renderQuizSetup(){
     if(mod!=="全部")pool=bank.filter(q=>q.module===mod);
     if(!pool.length){toast("该模块暂无题目");return;}
     const picked=seededShuffle(pool,Date.now()).slice(0,Math.min(count,pool.length));
-    startQuiz(picked);
+    startQuiz(picked,mod);
   });
 }
-function startQuiz(questions){
-  quizState={questions,idx:0,correct:0,wrongSet:[]};
+function startQuiz(questions,moduleLabel){
+  quizState={questions,module:moduleLabel||"全部",idx:0,correct:0,wrongSet:[]};
   renderQuizQuestion();
 }
 function renderQuizQuestion(){
@@ -1071,9 +1080,7 @@ function renderQuizQuestion(){
     opts.forEach((o,j)=>{o.classList.add("disabled");if(j===q.ans)o.classList.add("correct");});
     if(correct){st.correct++;}
     else{opt.classList.add("wrong");addWrong(q);st.wrongSet.push(q);}
-    // 解析
     $("#quizExplain").innerHTML=`<div class="quiz-explain">${correct?"✅ 回答正确！":"❌ 回答错误"} <b>正确答案：${String.fromCharCode(65+q.ans)}</b><br>${esc(q.explain)}</div>`;
-    // 导航按钮
     const isLast=st.idx===total-1;
     $("#quizNav").innerHTML=`<button class="btn ${isLast?"primary":"ghost"}" id="quizNext">${isLast?"查看成绩":"下一题 →"}</button>`;
     $("#quizNext").addEventListener("click",()=>{
@@ -1085,6 +1092,10 @@ function renderQuizQuestion(){
 function renderQuizResult(){
   const wrap=$("#quizWrap");const st=quizState;const total=st.questions.length;
   const rate=Math.round(st.correct/total*100);
+  // 记录本次刷题历史
+  db.quizHistory.push({id:Date.now(),ts:Date.now(),date:todayStr(),module:st.module,total:total,correct:st.correct,wrong:total-st.correct,rate:rate});
+  if(db.quizHistory.length>500)db.quizHistory=db.quizHistory.slice(-500);
+  saveDB();
   const msg=rate>=90?"太强了，上岸稳了！🎉":rate>=70?"不错，继续巩固薄弱项 💪":rate>=50?"有基础，还需加强 🎯":"别灰心，多刷题就对了 📚";
   wrap.innerHTML=`<div class="card quiz-result">
     <div class="r-score">${st.correct}/${total}</div>
@@ -1102,30 +1113,27 @@ function renderQuizResult(){
 /* ---------- 错题本 ---------- */
 function renderWrongBook(){
   const wrap=$("#wrongList");if(!wrap)return;
-  const wrong=getWrong();
-  const total=wrong.reduce((s,w)=>s+(w.count||0),0);
+  const wrong=db.wrong;
   $$("#wrongCount").forEach(e=>e.textContent=wrong.length);
   if(!wrong.length){wrap.innerHTML=`<div class="empty-state"><div class="e-ico">📕</div><div>还没有错题，继续保持！</div></div>`;return;}
   wrap.innerHTML=wrong.map(w=>`
     <div class="wrong-item">
       <div class="w-tag">${esc(w.module)} · 累计错 ${w.count} 次 · ${esc(w.last)}</div>
       <div class="w-q">${esc(w.q)}</div>
-      <div class="w-ans">你的答案：<span class="bad">—</span>　正确答案：<span class="ok">${String.fromCharCode(65+w.ans)}</span></div>
+      <div class="w-ans">正确答案：<span class="ok">${String.fromCharCode(65+w.ans)}</span></div>
       <div class="w-explain">${esc(w.explain)}</div>
       <div class="w-actions">
         <button class="btn sm ghost" data-action="remove" data-q="${esc(w.q)}">✓ 已掌握</button>
       </div>
     </div>`).join("");
   $$("#wrongList [data-action=remove]").forEach(b=>b.addEventListener("click",()=>{removeWrong(b.dataset.q);renderWrongBook();toast("已移出错题本");}));
-  // 清空按钮
   const clearBtn=$("#wrongClear");
   if(clearBtn)clearBtn.style.display=wrong.length?"inline-flex":"none";
 }
 
 /* ---------- 背诵卡片 ---------- */
-const CARDS_KEY="gk_card_mastered";
-const getMastered=()=>LS.get(CARDS_KEY,[]);
-const setMastered=a=>LS.set(CARDS_KEY,a);
+function getMastered(){return db.mastered;}
+function setMastered(a){db.mastered=a;saveDB();}
 const FLASH_CARDS=[
   {id:"c1",cat:"金句",front:"路虽远，行则将至；事虽难，做则必成。",back:"习近平主席二〇二三年新年贺词。用于奋斗、实干类主题，强调持之以恒、脚踏实地。"},
   {id:"c2",cat:"金句",front:"奋斗是青春最亮丽的底色。",back:"习近平主席在纪念五四运动100周年大会上的讲话。适用于青年担当、理想信念类写作。"},
@@ -1279,11 +1287,11 @@ function closeMore(){$("#moreMask").classList.remove("show");}
 
 /* ---------- 初始化 ---------- */
 function init(){
+  loadDB();
   initParticles();
   renderExams();
   renderKnowledge();
   renderQuote();
-  renderCheckinForm();
   refreshDashboard();
   renderHistory();
   renderQuizSetup();
@@ -1300,6 +1308,13 @@ function init(){
   $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
   $("#refreshBtn").addEventListener("click",()=>{loadNews();renderKnowledge();renderQuote();toast("今日内容已刷新");});
   $("#wrongClear").addEventListener("click",()=>openModal("清空错题本","确定清空所有错题吗？此操作不可恢复。",()=>{clearWrong();renderWrongBook();closeModal();toast("错题本已清空");}));
+  $("#histClear").addEventListener("click",()=>openModal("清空刷题历史","确定清空所有刷题历史吗？此操作不可恢复。",()=>{db.quizHistory=[];saveDB();renderHistory();refreshDashboard();closeModal();toast("刷题历史已清空");}));
+
+  // 数据备份：导出 / 导入
+  const expBtn=$("#backupExport"),impBtn=$("#backupImport"),fileInput=$("#backupFile");
+  if(expBtn)expBtn.addEventListener("click",exportBackup);
+  if(impBtn)impBtn.addEventListener("click",()=>fileInput.click());
+  if(fileInput)fileInput.addEventListener("change",e=>{importBackup(e.target.files[0]);e.target.value="";});
 
   setInterval(tickExams,1000);
   function tickClock(){const d=new Date();$("#clock").textContent=d.getFullYear()+"."+pad(d.getMonth()+1)+"."+pad(d.getDate())+"  "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());}
